@@ -1,0 +1,2537 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<title>Retro Lens — Hand Gesture Filter</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #050505;
+    font-family: Arial, Helvetica, sans-serif;
+    color: white;
+}
+
+body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+#app {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    background: #000;
+    overflow: hidden;
+}
+
+/* =========================
+   CAMERA / CANVAS
+========================= */
+
+#camera {
+    display: none;
+}
+
+#output {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+}
+
+/* =========================
+   HUD
+========================= */
+
+#hud {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 20;
+
+    padding: 10px 12px;
+
+    background: rgba(0,0,0,.62);
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 10px;
+
+    backdrop-filter: blur(8px);
+
+    font-family: monospace;
+    font-size: 12px;
+    line-height: 1.7;
+
+    text-shadow: 0 1px 3px #000;
+
+    pointer-events: none;
+}
+
+.hud-title {
+    color: #00ffff;
+    font-weight: bold;
+}
+
+#status {
+    color: #7cff7c;
+}
+
+#gesture {
+    color: #ffe600;
+}
+
+/* =========================
+   TOP TITLE
+========================= */
+
+#brand {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 20;
+
+    font-family: monospace;
+    font-weight: bold;
+    letter-spacing: 2px;
+
+    color: white;
+
+    padding: 8px 12px;
+
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 8px;
+
+    background: rgba(0,0,0,.5);
+}
+
+/* =========================
+   START SCREEN
+========================= */
+
+#startScreen {
+    position: absolute;
+    inset: 0;
+
+    z-index: 100;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background:
+        radial-gradient(circle at center,
+        rgba(255,255,255,.08),
+        rgba(0,0,0,.96) 60%);
+
+    text-align: center;
+}
+
+.start-box {
+    width: min(90%, 420px);
+
+    padding: 30px;
+
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 18px;
+
+    background: rgba(10,10,10,.85);
+
+    box-shadow:
+        0 0 40px rgba(255,255,255,.08);
+
+    backdrop-filter: blur(15px);
+}
+
+.start-box h1 {
+    font-family: monospace;
+    font-size: 32px;
+    margin-bottom: 8px;
+    letter-spacing: 3px;
+}
+
+.start-box p {
+    color: #aaa;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 20px;
+}
+
+#startButton {
+    border: 0;
+    outline: none;
+
+    padding: 14px 24px;
+
+    border-radius: 10px;
+
+    background: white;
+    color: black;
+
+    font-weight: bold;
+    font-size: 15px;
+
+    cursor: pointer;
+}
+
+#startButton:active {
+    transform: scale(.96);
+}
+
+/* =========================
+   CONTROLS
+========================= */
+
+#controls {
+    position: absolute;
+
+    left: 50%;
+    bottom: 18px;
+
+    transform: translateX(-50%);
+
+    z-index: 30;
+
+    display: flex;
+    gap: 8px;
+
+    padding: 8px;
+
+    background: rgba(0,0,0,.62);
+
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 14px;
+
+    backdrop-filter: blur(10px);
+}
+
+.control {
+    border: 1px solid rgba(255,255,255,.22);
+
+    background: rgba(255,255,255,.08);
+
+    color: white;
+
+    border-radius: 9px;
+
+    min-width: 58px;
+    height: 42px;
+
+    font-size: 12px;
+    font-weight: bold;
+
+    cursor: pointer;
+}
+
+.control:active {
+    transform: scale(.94);
+    background: rgba(255,255,255,.22);
+}
+
+/* =========================
+   FILTER PANEL
+========================= */
+
+#filterPanel {
+    position: absolute;
+
+    right: 12px;
+    bottom: 80px;
+
+    z-index: 30;
+
+    width: 180px;
+
+    padding: 10px;
+
+    border-radius: 12px;
+
+    background: rgba(0,0,0,.65);
+
+    border: 1px solid rgba(255,255,255,.15);
+
+    backdrop-filter: blur(10px);
+
+    display: none;
+}
+
+#filterPanel.show {
+    display: block;
+}
+
+#filterPanel h3 {
+    font-size: 11px;
+    color: #aaa;
+    margin-bottom: 8px;
+}
+
+.filter-btn {
+    width: 100%;
+    padding: 8px;
+
+    margin-bottom: 5px;
+
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 6px;
+
+    background: rgba(255,255,255,.06);
+
+    color: white;
+
+    text-align: left;
+
+    font-size: 11px;
+}
+
+.filter-btn.active {
+    background: white;
+    color: black;
+}
+
+/* =========================
+   LOADING
+========================= */
+
+#loading {
+    position: absolute;
+    inset: 0;
+
+    z-index: 90;
+
+    display: none;
+
+    align-items: center;
+    justify-content: center;
+
+    background: rgba(0,0,0,.7);
+
+    font-family: monospace;
+}
+
+#loading.show {
+    display: flex;
+}
+
+/* =========================
+   MOBILE
+========================= */
+
+@media (max-width: 600px) {
+
+    #hud {
+        font-size: 10px;
+        top: 8px;
+        left: 8px;
+    }
+
+    #brand {
+        font-size: 10px;
+        top: 8px;
+        right: 8px;
+    }
+
+    #controls {
+        bottom: 10px;
+        width: calc(100% - 20px);
+        justify-content: center;
+    }
+
+    .control {
+        flex: 1;
+        min-width: 0;
+        height: 44px;
+    }
+
+    .start-box h1 {
+        font-size: 26px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div id="app">
+
+    <!-- CAMERA -->
+    <video id="camera"
+           autoplay
+           playsinline
+           muted></video>
+
+    <!-- OUTPUT -->
+    <canvas id="output"></canvas>
+
+    <!-- BRAND -->
+    <div id="brand">
+        RETRO LENS
+    </div>
+
+    <!-- HUD -->
+    <div id="hud">
+
+        <div class="hud-title">
+            RETRO LENS ENGINE
+        </div>
+
+        <div>
+            MODE:
+            <span id="modeText">2D Quad</span>
+        </div>
+
+        <div>
+            FILTER:
+            <span id="filterText">DUAL-TONE</span>
+        </div>
+
+        <div>
+            HANDS:
+            <span id="handsText">0</span>
+        </div>
+
+        <div>
+            GESTURE:
+            <span id="gesture">NONE</span>
+        </div>
+
+        <div>
+            STATUS:
+            <span id="status">OFFLINE</span>
+        </div>
+
+    </div>
+
+    <!-- FILTER PANEL -->
+    <div id="filterPanel">
+
+        <h3>FILTERS</h3>
+
+        <button class="filter-btn" data-index="0">DUAL-TONE</button>
+        <button class="filter-btn" data-index="1">THERMAL</button>
+        <button class="filter-btn" data-index="2">SKETCH</button>
+        <button class="filter-btn" data-index="3">PIXELATE</button>
+        <button class="filter-btn" data-index="4">GLITCH</button>
+        <button class="filter-btn" data-index="5">INVERT</button>
+        <button class="filter-btn" data-index="6">RED CHANNEL</button>
+        <button class="filter-btn" data-index="7">EDGE</button>
+        <button class="filter-btn" data-index="8">BLUR</button>
+        <button class="filter-btn" data-index="9">CARTOON</button>
+        <button class="filter-btn" data-index="10">RAINBOW WAVE</button>
+
+    </div>
+
+    <!-- CONTROLS -->
+    <div id="controls">
+
+        <button class="control" id="prevBtn">
+            ◀
+        </button>
+
+        <button class="control" id="filterBtn">
+            FILTER
+        </button>
+
+        <button class="control" id="modeBtn">
+            2D / 3D
+        </button>
+
+        <button class="control" id="nextBtn">
+            ▶
+        </button>
+
+        <button class="control" id="captureBtn">
+            📸
+        </button>
+
+    </div>
+
+    <!-- START -->
+    <div id="startScreen">
+
+        <div class="start-box">
+
+            <h1>RETRO LENS</h1>
+
+            <p>
+                Real-time hand gesture filter engine.
+                <br><br>
+                Permita o acesso à câmera para começar.
+            </p>
+
+            <button id="startButton">
+                INICIAR CÂMERA
+            </button>
+
+        </div>
+
+    </div>
+
+    <!-- LOADING -->
+    <div id="loading">
+        CARREGANDO HAND TRACKER...
+    </div>
+
+</div>
+
+
+<!-- =========================
+     MEDIAPIPE
+========================= -->
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+
+
+<script>
+"use strict";
+
+/* =========================================================
+   CONFIGURATION
+========================================================= */
+
+const CONFIG = {
+
+    frameWidth: 960,
+    frameHeight: 540,
+
+    pinchThresholdPx: 45,
+
+    filterCooldownSec: 0.15,
+
+    modeCooldownSec: 1.2,
+
+    fistDistThresholdPx: 80,
+
+    maxHands: 2
+
+};
+
+
+/* =========================================================
+   ELEMENTS
+========================================================= */
+
+const video =
+    document.getElementById("camera");
+
+const canvas =
+    document.getElementById("output");
+
+const ctx =
+    canvas.getContext("2d", {
+        willReadFrequently: true
+    });
+
+const startScreen =
+    document.getElementById("startScreen");
+
+const startButton =
+    document.getElementById("startButton");
+
+const loading =
+    document.getElementById("loading");
+
+const statusText =
+    document.getElementById("status");
+
+const modeText =
+    document.getElementById("modeText");
+
+const filterText =
+    document.getElementById("filterText");
+
+const handsText =
+    document.getElementById("handsText");
+
+const gestureText =
+    document.getElementById("gesture");
+
+const filterPanel =
+    document.getElementById("filterPanel");
+
+
+/* =========================================================
+   CANVAS SIZE
+========================================================= */
+
+canvas.width = CONFIG.frameWidth;
+canvas.height = CONFIG.frameHeight;
+
+
+/* =========================================================
+   FILTER BANK
+========================================================= */
+
+const filters = [
+
+    "dual-tone",
+    "thermal",
+    "sketch",
+    "pixelate",
+    "glitch",
+    "invert",
+    "red-channel",
+    "edge",
+    "blur",
+    "cartoon",
+    "rainbow-wave"
+
+];
+
+let activeFilterIndex = 0;
+
+
+/* =========================================================
+   ENGINE STATE
+========================================================= */
+
+let is3DMode = false;
+
+let lastSwitchTime = 0;
+
+let lastModeToggle = 0;
+
+let lastFrameTime = 0;
+
+let processing = false;
+
+let cameraStarted = false;
+
+
+/* =========================================================
+   UTILS
+========================================================= */
+
+function nowSeconds() {
+
+    return performance.now() / 1000;
+
+}
+
+
+function distance(a, b) {
+
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+
+    return Math.sqrt(
+        dx * dx +
+        dy * dy
+    );
+
+}
+
+
+function clamp(value, min, max) {
+
+    return Math.max(
+        min,
+        Math.min(max, value)
+    );
+
+}
+
+
+function lerp(a, b, amount) {
+
+    return a + (b - a) * amount;
+
+}
+
+
+/* =========================================================
+   LANDMARK CONVERSION
+========================================================= */
+
+function landmarkToPixel(lm) {
+
+    return {
+
+        x: lm.x * canvas.width,
+
+        y: lm.y * canvas.height
+
+    };
+
+}
+
+
+/* =========================================================
+   FIST DETECTION
+========================================================= */
+
+function isFistClosed(landmarks) {
+
+    const wrist =
+        landmarkToPixel(landmarks[0]);
+
+    const tips = [
+        8,
+        12,
+        16,
+        20
+    ];
+
+    let total = 0;
+
+    for (const index of tips) {
+
+        const p =
+            landmarkToPixel(
+                landmarks[index]
+            );
+
+        total += distance(
+            wrist,
+            p
+        );
+
+    }
+
+    const average =
+        total / tips.length;
+
+    return average < CONFIG.fistDistThresholdPx;
+
+}
+
+
+/* =========================================================
+   HAND ROTATION
+========================================================= */
+
+function isHandRotated(
+    thumb,
+    index
+) {
+
+    const dx =
+        index.x - thumb.x;
+
+    const dy =
+        index.y - thumb.y;
+
+    return (
+        dy > 25 ||
+        Math.abs(dx) >
+        Math.abs(dy) * 1.1
+    );
+
+}
+
+
+/* =========================================================
+   QUAD SORT
+========================================================= */
+
+function sortQuadClean(points) {
+
+    const sorted =
+        [...points].sort(
+            (a, b) => a.x - b.x
+        );
+
+    const left =
+        sorted.slice(0, 2)
+            .sort((a, b) => a.y - b.y);
+
+    const right =
+        sorted.slice(2, 4)
+            .sort((a, b) => a.y - b.y);
+
+    return [
+
+        left[0],
+        right[0],
+        right[1],
+        left[1]
+
+    ];
+
+}
+
+
+function sortQuadBowtie(points) {
+
+    const sorted =
+        [...points].sort(
+            (a, b) => a.x - b.x
+        );
+
+    const left =
+        sorted.slice(0, 2)
+            .sort((a, b) => a.y - b.y);
+
+    const right =
+        sorted.slice(2, 4)
+            .sort((a, b) => a.y - b.y);
+
+    return [
+
+        left[0],
+        right[1],
+        right[0],
+        left[1]
+
+    ];
+
+}
+
+
+/* =========================================================
+   IMAGE FILTER HELPERS
+========================================================= */
+
+function applyPixelFilter(
+    imageData,
+    filterName
+) {
+
+    const data =
+        imageData.data;
+
+    const width =
+        imageData.width;
+
+    const height =
+        imageData.height;
+
+
+    /* =====================
+       INVERT
+    ===================== */
+
+    if (filterName === "invert") {
+
+        for (let i = 0; i < data.length; i += 4) {
+
+            data[i] =
+                255 - data[i];
+
+            data[i + 1] =
+                255 - data[i + 1];
+
+            data[i + 2] =
+                255 - data[i + 2];
+
+        }
+
+        return imageData;
+    }
+
+
+    /* =====================
+       RED CHANNEL
+    ===================== */
+
+    if (filterName === "red-channel") {
+
+        for (let i = 0; i < data.length; i += 4) {
+
+            data[i] = 0;
+
+            data[i + 1] = 0;
+
+        }
+
+        return imageData;
+    }
+
+
+    /* =====================
+       DUAL TONE
+    ===================== */
+
+    if (filterName === "dual-tone") {
+
+        for (let i = 0; i < data.length; i += 4) {
+
+            const gray =
+                0.299 * data[i] +
+                0.587 * data[i + 1] +
+                0.114 * data[i + 2];
+
+            if (gray > 110) {
+
+                data[i] = 10;
+                data[i + 1] = 140;
+                data[i + 2] = 255;
+
+            } else {
+
+                data[i] = 180;
+                data[i + 1] = 30;
+                data[i + 2] = 220;
+
+            }
+
+        }
+
+        return imageData;
+    }
+
+
+    /* =====================
+       THERMAL
+    ===================== */
+
+    if (filterName === "thermal") {
+
+        for (let i = 0; i < data.length; i += 4) {
+
+            const gray =
+                0.299 * data[i] +
+                0.587 * data[i + 1] +
+                0.114 * data[i + 2];
+
+            const t =
+                gray / 255;
+
+            let r, g, b;
+
+            if (t < .25) {
+
+                r = 0;
+                g = t * 4 * 255;
+                b = 255;
+
+            } else if (t < .5) {
+
+                r = 0;
+                g = 255;
+                b = (1 - (t - .25) * 4) * 255;
+
+            } else if (t < .75) {
+
+                r = (t - .5) * 4 * 255;
+                g = 255;
+                b = 0;
+
+            } else {
+
+                r = 255;
+                g = (1 - (t - .75) * 4) * 255;
+                b = 0;
+
+            }
+
+            data[i] = r;
+            data[i + 1] = g;
+            data[i + 2] = b;
+
+        }
+
+        return imageData;
+    }
+
+
+    /* =====================
+       SKETCH
+    ===================== */
+
+    if (filterName === "sketch") {
+
+        const copy =
+            new Uint8ClampedArray(data);
+
+        for (let y = 1; y < height - 1; y++) {
+
+            for (let x = 1; x < width - 1; x++) {
+
+                const i =
+                    (y * width + x) * 4;
+
+                const right =
+                    ((y * width + (x + 1)) * 4);
+
+                const bottom =
+                    (((y + 1) * width + x) * 4);
+
+                const gray =
+                    (
+                        copy[i] +
+                        copy[i + 1] +
+                        copy[i + 2]
+                    ) / 3;
+
+                const grayRight =
+                    (
+                        copy[right] +
+                        copy[right + 1] +
+                        copy[right + 2]
+                    ) / 3;
+
+                const grayBottom =
+                    (
+                        copy[bottom] +
+                        copy[bottom + 1] +
+                        copy[bottom + 2]
+                    ) / 3;
+
+                const edge =
+                    Math.abs(gray - grayRight) +
+                    Math.abs(gray - grayBottom);
+
+                const value =
+                    clamp(
+                        255 - edge * 3,
+                        0,
+                        255
+                    );
+
+                data[i] = value;
+                data[i + 1] = value;
+                data[i + 2] = value;
+
+            }
+
+        }
+
+        return imageData;
+    }
+
+
+    /* =====================
+       PIXELATE
+    ===================== */
+
+    if (filterName === "pixelate") {
+
+        const block = 14;
+
+        for (let by = 0; by < height; by += block) {
+
+            for (let bx = 0; bx < width; bx += block) {
+
+                let r = 0;
+                let g = 0;
+                let b = 0;
+                let count = 0;
+
+                for (
+                    let y = by;
+                    y < Math.min(by + block, height);
+                    y++
+                ) {
+
+                    for (
+                        let x = bx;
+                        x < Math.min(bx + block, width);
+                        x++
+                    ) {
+
+                        const i =
+                            (y * width + x) * 4;
+
+                        r += data[i];
+                        g += data[i + 1];
+                        b += data[i + 2];
+
+                        count++;
+
+                    }
+
+                }
+
+                r /= count;
+                g /= count;
+                b /= count;
+
+                for (
+                    let y = by;
+                    y < Math.min(by + block, height);
+                    y++
+                ) {
+
+                    for (
+                        let x = bx;
+                        x < Math.min(bx + block, width);
+                        x++
+                    ) {
+
+                        const i =
+                            (y * width + x) * 4;
+
+                        data[i] = r;
+                        data[i + 1] = g;
+                        data[i + 2] = b;
+
+                    }
+
+                }
+
+            }
+
+        }
+
+        return imageData;
+    }
+
+
+    /* =====================
+       GLITCH
+    ===================== */
+
+    if (filterName === "glitch") {
+
+        const copy =
+            new Uint8ClampedArray(data);
+
+        const shift =
+            4 + Math.floor(Math.random() * 9);
+
+        for (let y = 0; y < height; y++) {
+
+            for (let x = 0; x < width; x++) {
+
+                const i =
+                    (y * width + x) * 4;
+
+                const xr =
+                    clamp(
+                        x + shift,
+                        0,
+                        width - 1
+                    );
+
+                const xb =
+                    clamp(
+                        x - shift,
+                        0,
+                        width - 1
+                    );
+
+                const ir =
+                    (y * width + xr) * 4;
+
+                const ib =
+                    (y * width + xb) * 4;
+
+                data[i] =
+                    copy[ib];
+
+                data[i + 1] =
+                    copy[i + 1];
+
+                data[i + 2] =
+                    copy[ir + 2];
+
+            }
+
+        }
+
+        return imageData;
+    }
+
+
+    /* =====================
+       EDGE
+    ===================== */
+
+    if (filterName === "edge") {
+
+        const copy =
+            new Uint8ClampedArray(data);
+
+        for (let y = 1; y < height - 1; y++) {
+
+            for (let x = 1; x < width - 1; x++) {
+
+                const i =
+                    (y * width + x) * 4;
+
+                const right =
+                    (y * width + x + 1) * 4;
+
+                const bottom =
+                    ((y + 1) * width + x) * 4;
+
+                const g1 =
+                    (
+                        copy[i] +
+                        copy[i + 1] +
+                        copy[i + 2]
+                    ) / 3;
+
+                const g2 =
+                    (
+                        copy[right] +
+                        copy[right + 1] +
+                        copy[right + 2]
+                    ) / 3;
+
+                const g3 =
+                    (
+                        copy[bottom] +
+                        copy[bottom + 1] +
+                        copy[bottom + 2]
+                    ) / 3;
+
+                const edge =
+                    clamp(
+                        Math.abs(g1 - g2) +
+                        Math.abs(g1 - g3),
+                        0,
+                        255
+                    );
+
+                data[i] = edge;
+                data[i + 1] = edge;
+                data[i + 2] = edge;
+
+            }
+
+        }
+
+        return imageData;
+    }
+
+
+    /* =====================
+       BLUR
+    ===================== */
+
+    if (filterName === "blur") {
+
+        const copy =
+            new Uint8ClampedArray(data);
+
+        const radius = 6;
+
+        for (let y = 0; y < height; y++) {
+
+            for (let x = 0; x < width; x++) {
+
+                let r = 0;
+                let g = 0;
+                let b = 0;
+                let count = 0;
+
+                for (
+                    let yy = Math.max(0, y - radius);
+                    yy <= Math.min(height - 1, y + radius);
+                    yy++
+                ) {
+
+                    for (
+                        let xx = Math.max(0, x - radius);
+                        xx <= Math.min(width - 1, x + radius);
+                        xx++
+                    ) {
+
+                        const p =
+                            (yy * width + xx) * 4;
+
+                        r += copy[p];
+                        g += copy[p + 1];
+                        b += copy[p + 2];
+
+                        count++;
+
+                    }
+
+                }
+
+                const i =
+                    (y * width + x) * 4;
+
+                data[i] = r / count;
+                data[i + 1] = g / count;
+                data[i + 2] = b / count;
+
+            }
+
+        }
+
+        return imageData;
+    }
+
+
+    /* =====================
+       CARTOON
+    ===================== */
+
+    if (filterName === "cartoon") {
+
+        const copy =
+            new Uint8ClampedArray(data);
+
+        for (let i = 0; i < data.length; i += 4) {
+
+            data[i] =
+                Math.round(copy[i] / 32) * 32;
+
+            data[i + 1] =
+                Math.round(copy[i + 1] / 32) * 32;
+
+            data[i + 2] =
+                Math.round(copy[i + 2] / 32) * 32;
+
+        }
+
+        return imageData;
+    }
+
+
+    /* =====================
+       RAINBOW WAVE
+    ===================== */
+
+    if (filterName === "rainbow-wave") {
+
+        const t =
+            performance.now() * .005;
+
+        for (let y = 0; y < height; y++) {
+
+            for (let x = 0; x < width; x++) {
+
+                const i =
+                    (y * width + x) * 4;
+
+                const wave =
+                    Math.sin(
+                        (x + y) * .05 + t
+                    );
+
+                const hue =
+                    (wave + 1) * .5;
+
+                const rgb =
+                    hsvToRgb(hue, 1, 1);
+
+                data[i] =
+                    data[i] * .3 +
+                    rgb.r * .7;
+
+                data[i + 1] =
+                    data[i + 1] * .3 +
+                    rgb.g * .7;
+
+                data[i + 2] =
+                    data[i + 2] * .3 +
+                    rgb.b * .7;
+
+            }
+
+        }
+
+        return imageData;
+    }
+
+
+    return imageData;
+
+}
+
+
+/* =========================================================
+   HSV
+========================================================= */
+
+function hsvToRgb(h, s, v) {
+
+    let r = 0;
+    let g = 0;
+    let b = 0;
+
+    const i =
+        Math.floor(h * 6);
+
+    const f =
+        h * 6 - i;
+
+    const p =
+        v * (1 - s);
+
+    const q =
+        v * (1 - f * s);
+
+    const t =
+        v * (1 - (1 - f) * s);
+
+    switch (i % 6) {
+
+        case 0:
+            r = v;
+            g = t;
+            b = p;
+            break;
+
+        case 1:
+            r = q;
+            g = v;
+            b = p;
+            break;
+
+        case 2:
+            r = p;
+            g = v;
+            b = t;
+            break;
+
+        case 3:
+            r = p;
+            g = q;
+            b = v;
+            break;
+
+        case 4:
+            r = t;
+            g = p;
+            b = v;
+            break;
+
+        case 5:
+            r = v;
+            g = p;
+            b = q;
+            break;
+
+    }
+
+    return {
+        r: r * 255,
+        g: g * 255,
+        b: b * 255
+    };
+
+}
+
+
+/* =========================================================
+   FILTER ROI
+========================================================= */
+
+function renderFilterROI(
+    points,
+    filterName
+) {
+
+    if (!points || points.length < 3) {
+        return;
+    }
+
+    let minX = canvas.width;
+    let minY = canvas.height;
+
+    let maxX = 0;
+    let maxY = 0;
+
+    for (const p of points) {
+
+        minX =
+            Math.min(minX, p.x);
+
+        minY =
+            Math.min(minY, p.y);
+
+        maxX =
+            Math.max(maxX, p.x);
+
+        maxY =
+            Math.max(maxY, p.y);
+
+    }
+
+    const x =
+        clamp(
+            Math.floor(minX),
+            0,
+            canvas.width - 1
+        );
+
+    const y =
+        clamp(
+            Math.floor(minY),
+            0,
+            canvas.height - 1
+        );
+
+    const right =
+        clamp(
+            Math.ceil(maxX),
+            0,
+            canvas.width
+        );
+
+    const bottom =
+        clamp(
+            Math.ceil(maxY),
+            0,
+            canvas.height
+        );
+
+    const w =
+        right - x;
+
+    const h =
+        bottom - y;
+
+    if (w < 10 || h < 10) {
+        return;
+    }
+
+    const roi =
+        ctx.getImageData(
+            x,
+            y,
+            w,
+            h
+        );
+
+    const processed =
+        applyPixelFilter(
+            roi,
+            filterName
+        );
+
+
+    /* =====================
+       MASK
+    ===================== */
+
+    const mask =
+        document.createElement("canvas");
+
+    mask.width = w;
+    mask.height = h;
+
+    const mctx =
+        mask.getContext("2d");
+
+    mctx.beginPath();
+
+    points.forEach(
+        (p, index) => {
+
+            const px =
+                p.x - x;
+
+            const py =
+                p.y - y;
+
+            if (index === 0) {
+                mctx.moveTo(px, py);
+            } else {
+                mctx.lineTo(px, py);
+            }
+
+        }
+    );
+
+    mctx.closePath();
+
+    mctx.fillStyle = "white";
+
+    mctx.fill();
+
+
+    const processedCanvas =
+        document.createElement("canvas");
+
+    processedCanvas.width = w;
+    processedCanvas.height = h;
+
+    const pctx =
+        processedCanvas.getContext("2d");
+
+    pctx.putImageData(
+        processed,
+        0,
+        0
+    );
+
+
+    pctx.globalCompositeOperation =
+        "destination-in";
+
+    pctx.drawImage(
+        mask,
+        0,
+        0
+    );
+
+    ctx.drawImage(
+        processedCanvas,
+        x,
+        y
+    );
+
+
+    /* =====================
+       PORTAL BORDER
+    ===================== */
+
+    ctx.save();
+
+    ctx.beginPath();
+
+    points.forEach(
+        (p, index) => {
+
+            if (index === 0) {
+                ctx.moveTo(
+                    p.x,
+                    p.y
+                );
+            } else {
+                ctx.lineTo(
+                    p.x,
+                    p.y
+                );
+            }
+
+        }
+    );
+
+    ctx.closePath();
+
+    ctx.strokeStyle =
+        "rgba(255,255,255,.95)";
+
+    ctx.lineWidth = 2;
+
+    ctx.shadowColor =
+        "rgba(255,255,255,.7)";
+
+    ctx.shadowBlur = 8;
+
+    ctx.stroke();
+
+    ctx.restore();
+
+}
+
+
+/* =========================================================
+   DRAW HAND LANDMARKS
+========================================================= */
+
+function drawHandLandmarks(
+    landmarks
+) {
+
+    const connections = [
+
+        [0,1],
+        [1,2],
+        [2,3],
+        [3,4],
+
+        [0,5],
+        [5,6],
+        [6,7],
+        [7,8],
+
+        [5,9],
+        [9,10],
+        [10,11],
+        [11,12],
+
+        [9,13],
+        [13,14],
+        [14,15],
+        [15,16],
+
+        [13,17],
+        [17,18],
+        [18,19],
+        [19,20],
+
+        [0,17]
+
+    ];
+
+
+    ctx.save();
+
+    ctx.strokeStyle =
+        "rgba(0,255,255,.55)";
+
+    ctx.lineWidth = 2;
+
+
+    for (const [a,b] of connections) {
+
+        const p1 =
+            landmarkToPixel(
+                landmarks[a]
+            );
+
+        const p2 =
+            landmarkToPixel(
+                landmarks[b]
+            );
+
+        ctx.beginPath();
+
+        ctx.moveTo(
+            p1.x,
+            p1.y
+        );
+
+        ctx.lineTo(
+            p2.x,
+            p2.y
+        );
+
+        ctx.stroke();
+
+    }
+
+
+    for (const lm of landmarks) {
+
+        const p =
+            landmarkToPixel(lm);
+
+        ctx.beginPath();
+
+        ctx.arc(
+            p.x,
+            p.y,
+            4,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fillStyle =
+            "rgba(255,255,255,.95)";
+
+        ctx.fill();
+
+    }
+
+    ctx.restore();
+
+}
+
+
+/* =========================================================
+   PROCESS RESULTS
+========================================================= */
+
+function processResults(results) {
+
+    const hands =
+        results.multiHandLandmarks || [];
+
+    handsText.textContent =
+        hands.length;
+
+
+    let fistCount = 0;
+
+    let allTips = [];
+
+    let pinchDetected = false;
+
+    let gesture =
+        "NONE";
+
+
+    /* =====================
+       HAND PROCESSING
+    ===================== */
+
+    for (const hand of hands) {
+
+        drawHandLandmarks(hand);
+
+
+        const tips = [
+
+            landmarkToPixel(hand[4]),
+
+            landmarkToPixel(hand[8]),
+
+            landmarkToPixel(hand[12]),
+
+            landmarkToPixel(hand[16]),
+
+            landmarkToPixel(hand[20])
+
+        ];
+
+        allTips.push(tips);
+
+
+        /* =====================
+           PINCH
+        ===================== */
+
+        const pinchDistance =
+            distance(
+                tips[0],
+                tips[1]
+            );
+
+
+        if (
+            pinchDistance <
+            CONFIG.pinchThresholdPx
+        ) {
+
+            pinchDetected = true;
+
+            gesture =
+                "PINCH";
+
+            const now =
+                nowSeconds();
+
+            if (
+                now -
+                lastSwitchTime >
+                CONFIG.filterCooldownSec
+            ) {
+
+                cycleFilter(1);
+
+                lastSwitchTime =
+                    now;
+
+            }
+
+        }
+
+
+        /* =====================
+           FIST
+        ===================== */
+
+        if (
+            isFistClosed(hand)
+        ) {
+
+            fistCount++;
+
+            gesture =
+                "FIST";
+
+        }
+
+    }
+
+
+    /* =====================
+       TWO FIST MODE
+    ===================== */
+
+    const now =
+        nowSeconds();
+
+    if (
+        fistCount === 2 &&
+        now - lastModeToggle >
+        CONFIG.modeCooldownSec
+    ) {
+
+        is3DMode =
+            !is3DMode;
+
+        lastModeToggle =
+            now;
+
+    }
+
+
+    /* =====================
+       PORTAL
+    ===================== */
+
+    if (is3DMode) {
+
+        if (allTips.length === 2) {
+
+            const t1 =
+                allTips[0];
+
+            const t2 =
+                allTips[1];
+
+
+            renderFilterROI(
+                [
+                    t1[0],
+                    t1[1],
+                    t1[2],
+                    t2[2],
+                    t2[1],
+                    t2[0]
+                ],
+                filters[activeFilterIndex]
+            );
+
+
+            renderFilterROI(
+                [
+                    t1[2],
+                    t1[3],
+                    t1[4],
+                    t2[4],
+                    t2[3],
+                    t2[2]
+                ],
+                filters[
+                    (activeFilterIndex + 1)
+                    % filters.length
+                ]
+            );
+
+        } else if (
+            allTips.length === 1
+        ) {
+
+            const t =
+                allTips[0];
+
+            renderFilterROI(
+                [
+                    t[0],
+                    t[1],
+                    t[2],
+                    t[4]
+                ],
+                filters[activeFilterIndex]
+            );
+
+        }
+
+    } else {
+
+        if (allTips.length === 2) {
+
+            const corners = [
+
+                allTips[0][0],
+                allTips[0][1],
+
+                allTips[1][0],
+                allTips[1][1]
+
+            ];
+
+
+            let bowtie = false;
+
+
+            if (
+                isHandRotated(
+                    corners[0],
+                    corners[1]
+                ) ||
+                isHandRotated(
+                    corners[2],
+                    corners[3]
+                )
+            ) {
+
+                bowtie = true;
+
+            }
+
+
+            const quad =
+                bowtie
+                    ? sortQuadBowtie(corners)
+                    : sortQuadClean(corners);
+
+
+            renderFilterROI(
+                quad,
+                filters[activeFilterIndex]
+            );
+
+
+            modeText.textContent =
+                bowtie
+                    ? "2D Bowtie"
+                    : "2D Quad";
+
+        } else if (
+            allTips.length === 1
+        ) {
+
+            const t =
+                allTips[0];
+
+
+            renderFilterROI(
+                [
+                    t[0],
+                    t[1],
+                    t[2],
+                    t[4]
+                ],
+                filters[activeFilterIndex]
+            );
+
+
+            modeText.textContent =
+                "2D Quad";
+
+        }
+
+    }
+
+
+    if (!pinchDetected && fistCount === 0) {
+
+        gesture =
+            hands.length
+                ? "HAND"
+                : "NONE";
+
+    }
+
+
+    gestureText.textContent =
+        gesture;
+
+
+    updateHUD();
+
+}
+
+
+/* =========================================================
+   MAIN CAMERA FRAME
+========================================================= */
+
+function onResults(results) {
+
+    if (!video.videoWidth) {
+        return;
+    }
+
+
+    ctx.save();
+
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+
+    /*
+       Espelha a câmera,
+       igual ao cv2.flip(frame, 1)
+    */
+
+    ctx.translate(
+        canvas.width,
+        0
+    );
+
+    ctx.scale(
+        -1,
+        1
+    );
+
+
+    ctx.drawImage(
+        video,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+
+    ctx.restore();
+
+
+    processResults(results);
+
+}
+
+
+/* =========================================================
+   MEDIAPIPE HANDS
+========================================================= */
+
+const hands =
+    new Hands({
+        locateFile: file => {
+
+            return (
+                "https://cdn.jsdelivr.net/npm/@mediapipe/hands/" +
+                file
+            );
+
+        }
+    });
+
+
+hands.setOptions({
+
+    maxNumHands:
+        CONFIG.maxHands,
+
+    modelComplexity: 1,
+
+    minDetectionConfidence: .8,
+
+    minTrackingConfidence: .8
+
+});
+
+
+hands.onResults(
+    onResults
+);
+
+
+/* =========================================================
+   CAMERA
+========================================================= */
+
+let camera = null;
+
+
+async function startCamera() {
+
+    try {
+
+        loading.classList.add("show");
+
+        statusText.textContent =
+            "SOLICITANDO CÂMERA...";
+
+
+        const stream =
+            await navigator.mediaDevices.getUserMedia({
+
+                video: {
+
+                    facingMode:
+                        "user",
+
+                    width: {
+                        ideal:
+                            CONFIG.frameWidth
+                    },
+
+                    height: {
+                        ideal:
+                            CONFIG.frameHeight
+                    }
+
+                },
+
+                audio: false
+
+            });
+
+
+        video.srcObject =
+            stream;
+
+
+        await video.play();
+
+
+        cameraStarted =
+            true;
+
+
+        startScreen.style.display =
+            "none";
+
+
+        loading.classList.remove(
+            "show"
+        );
+
+
+        statusText.textContent =
+            "ONLINE";
+
+
+        /*
+           Loop manual para maior
+           compatibilidade com celular.
+        */
+
+        async function frameLoop() {
+
+            if (
+                cameraStarted &&
+                video.readyState >= 2
+            ) {
+
+                if (!processing) {
+
+                    processing = true;
+
+                    try {
+
+                        await hands.send({
+                            image: video
+                        });
+
+                    } catch (error) {
+
+                        console.error(
+                            "MediaPipe:",
+                            error
+                        );
+
+                    }
+
+                    processing = false;
+
+                }
+
+            }
+
+            requestAnimationFrame(
+                frameLoop
+            );
+
+        }
+
+
+        frameLoop();
+
+
+    } catch (error) {
+
+        console.error(error);
+
+        loading.classList.remove(
+            "show"
+        );
+
+        statusText.textContent =
+            "ERRO";
+
+        alert(
+            "Não foi possível acessar a câmera.\n\n" +
+            "Verifique a permissão da câmera " +
+            "e abra o site usando HTTPS."
+        );
+
+    }
+
+}
+
+
+/* =========================================================
+   FILTER CONTROL
+========================================================= */
+
+function cycleFilter(step) {
+
+    activeFilterIndex =
+        (
+            activeFilterIndex +
+            step +
+            filters.length
+        ) %
+        filters.length;
+
+
+    updateHUD();
+
+    updateFilterButtons();
+
+}
+
+
+function updateHUD() {
+
+    filterText.textContent =
+        filters[
+            activeFilterIndex
+        ].toUpperCase();
+
+
+    modeText.textContent =
+        is3DMode
+            ? "3D Mesh"
+            : "2D Quad";
+
+}
+
+
+function updateFilterButtons() {
+
+    document
+        .querySelectorAll(".filter-btn")
+        .forEach(btn => {
+
+            const index =
+                Number(
+                    btn.dataset.index
+                );
+
+            btn.classList.toggle(
+                "active",
+                index === activeFilterIndex
+            );
+
+        });
+
+}
+
+
+/* =========================================================
+   BUTTONS
+========================================================= */
+
+document
+    .getElementById("nextBtn")
+    .addEventListener(
+        "click",
+        () => cycleFilter(1)
+    );
+
+
+document
+    .getElementById("prevBtn")
+    .addEventListener(
+        "click",
+        () => cycleFilter(-1)
+    );
+
+
+document
+    .getElementById("modeBtn")
+    .addEventListener(
+        "click",
+        () => {
+
+            is3DMode =
+                !is3DMode;
+
+            lastModeToggle =
+                nowSeconds();
+
+            updateHUD();
+
+        }
+    );
+
+
+document
+    .getElementById("filterBtn")
+    .addEventListener(
+        "click",
+        () => {
+
+            filterPanel.classList.toggle(
+                "show"
+            );
+
+            updateFilterButtons();
+
+        }
+    );
+
+
+document
+    .getElementById("captureBtn")
+    .addEventListener(
+        "click",
+        () => {
+
+            const link =
+                document.createElement("a");
+
+            link.download =
+                "retrolens-" +
+                Date.now() +
+                ".png";
+
+            link.href =
+                canvas.toDataURL(
+                    "image/png"
+                );
+
+            link.click();
+
+        }
+    );
+
+
+/* =========================================================
+   FILTER PANEL BUTTONS
+========================================================= */
+
+document
+    .querySelectorAll(".filter-btn")
+    .forEach(btn => {
+
+        btn.addEventListener(
+            "click",
+            () => {
+
+                activeFilterIndex =
+                    Number(
+                        btn.dataset.index
+                    );
+
+                updateHUD();
+
+                updateFilterButtons();
+
+            }
+        );
+
+    });
+
+
+/* =========================================================
+   KEYBOARD
+========================================================= */
+
+document.addEventListener(
+    "keydown",
+    event => {
+
+        const key =
+            event.key.toLowerCase();
+
+
+        /*
+           Q = sair/parar câmera
+        */
+
+        if (key === "q") {
+
+            stopCamera();
+
+        }
+
+
+        /*
+           C = trocar modo
+        */
+
+        else if (key === "c") {
+
+            is3DMode =
+                !is3DMode;
+
+            lastModeToggle =
+                nowSeconds();
+
+            updateHUD();
+
+        }
+
+
+        /*
+           N = próximo filtro
+        */
+
+        else if (key === "n") {
+
+            cycleFilter(1);
+
+        }
+
+
+        /*
+           P = filtro anterior
+        */
+
+        else if (key === "p") {
+
+            cycleFilter(-1);
+
+        }
+
+
+        /*
+           S = salvar captura
+        */
+
+        else if (key === "s") {
+
+            document
+                .getElementById(
+                    "captureBtn"
+                )
+                .click();
+
+        }
+
+    }
+);
+
+
+/* =========================================================
+   STOP CAMERA
+========================================================= */
+
+function stopCamera() {
+
+    cameraStarted =
+        false;
+
+
+    if (video.srcObject) {
+
+        const tracks =
+            video.srcObject.getTracks();
+
+        tracks.forEach(
+            track => track.stop()
+        );
+
+        video.srcObject =
+            null;
+
+    }
+
+
+    statusText.textContent =
+        "OFFLINE";
+
+}
+
+
+/* =========================================================
+   START
+========================================================= */
+
+startButton.addEventListener(
+    "click",
+    startCamera
+);
+
+
+/* =========================================================
+   INITIALIZATION
+========================================================= */
+
+updateHUD();
+
+updateFilterButtons();
+
+</script>
+
+</body>
+</html>
